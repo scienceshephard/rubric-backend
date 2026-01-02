@@ -15,17 +15,11 @@ router.get(
     }
 )
 
-// Register with email
-router.post(
-    '/api/auth/register',
-    (req, resp) =>{
-
-    }
-)
-
-router.post(
-    'api/auth/login'
-)
-
+POST   /api/transactions
+PUT    /api/transactions/:id
+DELETE /api/transactions/:id
+GET    /api/transactions/summary
+GET    /api/transactions/analytics
+GET    /api/transactions/monthly-breakdown
 
 export default router;
