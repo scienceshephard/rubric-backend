@@ -23,7 +23,7 @@ authRouter.get('/google', passport.authenticate('google', {
   session: false 
 }));
 
-authRouter.get('/google/callback', 
+authRouter.get('/api/auth/google/callback', 
   passport.authenticate('google', { session: false }),
   googleAuth
 );

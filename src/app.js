@@ -3,10 +3,14 @@ import helmet from "helmet";
 import cors from "cors";
 import passport from "passport";
 import morgan from "morgan";
-
+import jwt from "jsonwebtoken";
 import './config/passport.js';
 import { query } from "./config/db.js";
-import authRouter from "./routers/auth.routes.js";
+import authRouter from "./routers/authRoutes.js";
+import transactionRouter from "./routers/transactionRoutes.js";
+import chatRouter from "./routers/chatRoutes.js";
+import profileRouter from "./routers/profileRoutes.js";
+import reportRouter from "./routers/reportRoutes.js";
 
 const app = express();
 
@@ -27,6 +31,16 @@ app.use(morgan('dev'));
 // Routes
 app.use('/api/auth', authRouter);
 
+app.use('/api/transactions', transactionRouter);
+app.use('/api/profile', profileRouter);
+app.use('/api/chat', chatRouter);
+app.use('/api/reports', reportRouter);
+app.get(
+    '*path',
+    (req, resp)=>{
+        resp.status(404).json({ error: 'Page does not exist' })
+    }
+)
 
 const PORT = process.env.PORT || 5000;
 
@@ -40,9 +54,9 @@ const testConnection = async()=>{
         
     }
 }
-
 app.listen(PORT, async() => {
         await testConnection();
+
         console.log(`Server is running on port ${PORT}`);
     }
 );
