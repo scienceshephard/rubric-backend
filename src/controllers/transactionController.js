@@ -1,4 +1,4 @@
-import { query } from '../config/database.js';
+import { query } from '../config/db.js';
 
 export const getTransactions = async (req, res) => {
   const {

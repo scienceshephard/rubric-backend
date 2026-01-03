@@ -1,4 +1,4 @@
-import { query } from '../config/database.js';
+import { query } from '../config/db.js';
 
 // Helper function to calculate tax
 const calculateTax = (businessType, netProfit, totalRevenue) => {

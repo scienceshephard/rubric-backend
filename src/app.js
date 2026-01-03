@@ -6,6 +6,8 @@ import morgan from "morgan";
 
 import './config/passport.js';
 import { query } from "./config/db.js";
+import authRouter from "./routers/auth.routes.js";
+
 const app = express();
 
 app.use(helmet());
@@ -23,7 +25,7 @@ app.use(passport.initialize());
 app.use(morgan('dev'));
 
 // Routes
-app.use('/api/auth', authRoutes);
+app.use('/api/auth', authRouter);
 
 
 const PORT = process.env.PORT || 5000;

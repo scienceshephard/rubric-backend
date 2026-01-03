@@ -1,4 +1,4 @@
-import { query } from '../config/database.js';
+import { query } from '../config/db.js';
 
 export const getProfile = async (req, res) => {
   const userId = req.user.id;
@@ -8,11 +8,11 @@ export const getProfile = async (req, res) => {
       `SELECT 
         bp.*,
         u.email,
-        u.full_name as user_full_name,
+        u.name as user_full_name,
         u.avatar_url as user_avatar
        FROM business_profiles bp
        JOIN users u ON bp.user_id = u.id
-       WHERE bp.user_id = $1 AND u.deleted_at IS NULL`,
+       WHERE user_id = $1 AND u.deleted_at IS NULL`,
       [userId]
     );
 
@@ -45,7 +45,7 @@ export const updateProfile = async (req, res) => {
 
     if (existingResult.rows.length === 0) {
       // Create new profile
-      const fields = ['user_id', 'name', 'type', 'vat_registered', 'vat_number', 
+      const fields = ['user_id', 'name', 'type', 'vat_registered', '  ', 
                      'fiscal_year_start', 'currency', 'address', 'phone'];
       const values = [userId];
       const paramPlaceholders = ['$1'];

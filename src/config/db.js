@@ -4,8 +4,8 @@ const { Pool } = pkg;
 
 const isProduction = process.env.NODE_ENV === 'production';
 const pool = new Pool ({
-    connectionString: process.env.DATABAE_URL,
-    ssl: isProduction ? { rejectUnauthorized: false } : false,
+    connectionString: process.env.DATABASE_URL,
+    ssl: false,
 })
 pool.on('connect', ()=>{
     console.log(isProduction? 'Connected to prooduction database' : 'Connected to local database');

@@ -1,4 +1,4 @@
-import { query } from '../config/database.js';
+import { query } from '../config/db.js';
 import { OpenAI } from 'openai';
 
 // Initialize OpenAI (optional - can be moved to service)

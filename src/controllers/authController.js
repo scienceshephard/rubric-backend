@@ -1,10 +1,9 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { query } from '../config/db';
+import { query } from '../config/db.js';
 import crypto from 'crypto';
-import { sendEmail } from '../service/email';
+import { sendEmail } from '../service/email.js';
 
-// import {  } from ''
 const hashToken = (token) => {
     return crypto.createHash('sha256').update(token).digest('hex');
 };
@@ -221,6 +220,28 @@ export const logoutAll = async (req, res) => {
     res.status(500).json({ error: 'Logout failed' });
   }
 };
+
+export const verifyEmail = async (req, res) => {
+  const { token } = req.params;
+
+  try {
+    // Verify token (in real app, use JWT)
+    const result = await query(
+      'UPDATE users SET email_verified = TRUE WHERE id = $1 RETURNING id, email',
+      [token] // token would be user ID in this simple example
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(400).json({ error: 'Invalid verification token' });
+    }
+
+    res.json({ message: 'Email verified successfully' });
+  } catch (error) {
+    console.error('Email verification error:', error);
+    res.status(500).json({ error: 'Email verification failed' });
+  }
+};
+
 
 //Forget password
 export const forgotPassword = async (req, res) => {
