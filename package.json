@@ -4,7 +4,9 @@
   "description": "",
   "main": "src/app.js",
   "scripts": {
-    "start": "node --env-file=.env node_modules/.bin/nodemon src/app.js"
+     "start": "node --env-file=.env src/server.js",
+    "dev": "node --env-file=.env node_modules/.bin/nodemon src/server.js"
+    
   },
   "keywords": [],
   "author": "",

@@ -10,43 +10,10 @@ import transactionRouter from "./routers/transactionRoutes.js";
 import chatRouter from "./routers/chatRoutes.js";
 import profileRouter from "./routers/profileRoutes.js";
 import reportRouter from "./routers/reportRoutes.js";
-import { errorHandler } from "./middleware/error.js";
 
 const app = express();
 
-app.use(helmet());
-app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
-    credentials: true
-}));
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-app.use(passport.initialize());
-app.use(morgan('dev'));
-
-// Health check
-app.get('/health', (req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
-
-// Routes
-app.use('/api/auth', authRouter);
-app.use('/api/transactions', transactionRouter);
-app.use('/api/profile', profileRouter);
-app.use('/api/chat', chatRouter);
-app.use('/api/reports', reportRouter);
-
-// 404 handler
-app.use('*path', (req, res) => {
-    res.status(404).json({ error: 'Route not found' });
-});
-
-// Error handler (must be last)
-app.use(errorHandler);
-
-const PORT = process.env.PORT || 5000;
-
+// Test database connection
 const testConnection = async() => {
     try {
         await query('SELECT NOW()');
@@ -57,10 +24,60 @@ const testConnection = async() => {
     }
 };
 
-app.listen(PORT, async() => {
-    await testConnection();
-    console.log(`🚀 Server running on port ${PORT}`);
-    console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
+// Test connection on startup
+testConnection();
+
+// Security middleware
+app.use(helmet());
+
+// CORS configuration
+app.use(cors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    credentials: true
+}));
+
+// Body parsing middleware
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Passport initialization
+app.use(passport.initialize());
+
+// Logging middleware
+app.use(morgan('dev'));
+
+// Health check endpoint
+app.get('/health', (req, res) => {
+    res.json({ 
+        status: 'ok', 
+        timestamp: new Date().toISOString(),
+        service: 'RUBRIC³ API'
+    });
+});
+
+// API Routes
+app.use('/api/auth', authRouter);
+app.use('/api/transactions', transactionRouter);
+app.use('/api/profile', profileRouter);
+app.use('/api/chat', chatRouter);
+app.use('/api/reports', reportRouter);
+
+// 404 handler
+app.use((req, res) => {
+    res.status(404).json({ 
+        error: 'Route not found',
+        path: req.originalUrl 
+    });
+});
+
+// Error handler
+app.use((err, req, res, next) => {
+    console.error('Error:', err);
+    const statusCode = res.statusCode === 200 ? 500 : res.statusCode;
+    res.status(statusCode).json({
+        error: err.message || 'Internal Server Error',
+        stack: process.env.NODE_ENV === 'production' ? undefined : err.stack
+    });
 });
 
 export default app;

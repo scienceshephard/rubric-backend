@@ -16,7 +16,7 @@ export const registerUser = async (req, res) => {
             return res.status(400).json({ message: 'Account already exists' });
         }
         const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
+        const hashedPassword = await bcrypt.hash(password.toString(), salt);
         //Create user
         const result = await query(
             'INSERT INTO users (email, password_hash, full_name) VALUES ($1, $2, $3) RETURNING id, email, full_name, created_at',
@@ -62,33 +62,32 @@ export const registerUser = async (req, res) => {
         },
         });
     } catch (error) {
-        console.error('Registraion error: ', error);
+        console.error('Registration error: ', error);
         
-        res.status(500).json({ error: 'Regostration failed!!!' });
+        res.status(500).json({ error: 'Registration failed!!!' });
     }
 }
-export const loginUser = async(req, resp)=>{
+export const loginUser = async(req, res) => { // Changed resp to res
     const { email, password } = req.body;
 
-    //Find user
-    try{
+    try {
         const result = await query(
-        `SELECT id, email, password_hash, full_name, avatar_url 
-        FROM users 
-        WHERE email = $1 AND deleted_at IS NULL`,
-        [email]
+            `SELECT id, email, password_hash, full_name, profile_url 
+            FROM users 
+            WHERE email = $1 AND deleted_at IS NULL`,
+            [email]
         );
 
         const user = result.rows[0];
 
         if (!user) {
-        return resp.status(401).json({ error: 'Invalid credentials' });
+            return res.status(401).json({ error: 'Invalid credentials' });
         }
 
-        // Verify password
-        const isValidPassword = await bcrypt.compare(password, user.password);
+        // Verify password - FIXED: use password_hash
+        const isValidPassword = await bcrypt.compare(password, user.password_hash);
         if (!isValidPassword) {
-           return resp.status(401).json({ error: 'Invalid credentials' });
+            return res.status(401).json({ error: 'Invalid credentials' });
         }
         
         const accessToken = jwt.sign(
@@ -105,40 +104,40 @@ export const loginUser = async(req, resp)=>{
 
         // Store refresh token
         await query(
-        `INSERT INTO sessions (user_id, refresh_token, expires_at, device_info, ip_address)
-        VALUES ($1, $2, $3, $4, $5)`,
-        [
-            user.id,
-            hashToken(refreshToken),
-            new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-            req.headers['user-agent'] || 'Unknown',
-            req.ip
-        ]
+            `INSERT INTO sessions (user_id, refresh_token, expires_at, device_info, ip_address)
+            VALUES ($1, $2, $3, $4, $5)`,
+            [
+                user.id,
+                hashToken(refreshToken),
+                new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+                req.headers['user-agent'] || 'Unknown',
+                req.ip
+            ]
         );
 
-        // Update last login (optional)
+        // Update last login
         await query(
-        'UPDATE users SET updated_at = NOW() WHERE id = $1',
-        [user.id]
+            'UPDATE users SET updated_at = NOW() WHERE id = $1',
+            [user.id]
         );
 
-        resp.json({
+        res.json({
             user: {
                 id: user.id,
                 email: user.email,
                 fullName: user.full_name,
-                avatarUrl: user.avatar_url
+                profileUrl: user.profile_url
             },
             tokens: {
                 accessToken,
                 refreshToken
             }
-            });
+        });
     } catch (error) {
         console.error('Login error:', error);
-        resp.status(500).json({ error: 'Login failed' });
+        res.status(500).json({ error: 'Login failed' });
     }
-}
+};
 
 //Google auth
 export const googleAuth = (req, res) => {
