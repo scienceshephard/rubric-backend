@@ -33,12 +33,6 @@ transactionRouter.get('/',
   getTransactions
 );
 
-// GET /api/transactions/:id
-transactionRouter.get('/:id',
-  [param('id').isUUID()],
-  validateRequest,
-  getTransaction
-);
 
 // POST /api/transactions
 transactionRouter.post('/',
@@ -55,28 +49,6 @@ transactionRouter.post('/',
   ],
   validateRequest,
   createTransaction
-);
-
-// PUT /api/transactions/:id
-transactionRouter.put('/:id',
-  [
-    param('id').isUUID(),
-    body('amount').optional().isFloat({ min: 0.01 }),
-    body('type').optional().isIn(['income', 'expense']),
-    body('date').optional().isISO8601().toDate(),
-    body('description').optional().trim(),
-    body('categoryId').optional().isString(),
-    body('context').optional().isIn(['personal', 'business', 'combined'])
-  ],
-  validateRequest,
-  updateTransaction
-);
-
-// DELETE /api/transactions/:id (soft delete)
-transactionRouter.delete('/:id',
-  [param('id').isUUID()],
-  validateRequest,
-  deleteTransaction
 );
 
 // GET /api/transactions/summary
@@ -105,6 +77,39 @@ transactionRouter.get('/monthly-breakdown',
   validateRequest,
   getMonthlyBreakdown
 );
+
+
+// GET /api/transactions/:id
+transactionRouter.get('/:id',
+  [param('id').isUUID()],
+  validateRequest,
+  getTransaction
+);
+
+
+// PUT /api/transactions/:id
+transactionRouter.put('/:id',
+  [
+    param('id').isUUID(),
+    body('amount').optional().isFloat({ min: 0.01 }),
+    body('type').optional().isIn(['income', 'expense']),
+    body('date').optional().isISO8601().toDate(),
+    body('description').optional().trim(),
+    body('categoryId').optional().isString(),
+    body('context').optional().isIn(['personal', 'business', 'combined'])
+  ],
+  validateRequest,
+  updateTransaction
+);
+
+
+// DELETE /api/transactions/:id (soft delete)
+transactionRouter.delete('/:id',
+  [param('id').isUUID()],
+  validateRequest,
+  deleteTransaction
+);
+
 
 export default transactionRouter;
 

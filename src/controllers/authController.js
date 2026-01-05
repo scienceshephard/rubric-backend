@@ -19,7 +19,7 @@ export const registerUser = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, salt);
         //Create user
         const result = await query(
-            'INSERT INTO users (email, password, full_name) VALUES ($1, $2, $3) RETURNING id, email, full_name, created_at',
+            'INSERT INTO users (email, password_hash, full_name) VALUES ($1, $2, $3) RETURNING id, email, full_name, created_at',
             [email, hashedPassword, fullName] ||  null
         );
         const user = result.rows[0];
@@ -73,7 +73,7 @@ export const loginUser = async(req, resp)=>{
     //Find user
     try{
         const result = await query(
-        `SELECT id, email, password, full_name, avatar_url 
+        `SELECT id, email, password_hash, full_name, avatar_url 
         FROM users 
         WHERE email = $1 AND deleted_at IS NULL`,
         [email]
@@ -82,13 +82,13 @@ export const loginUser = async(req, resp)=>{
         const user = result.rows[0];
 
         if (!user) {
-        return res.status(401).json({ error: 'Invalid credentials' });
+        return resp.status(401).json({ error: 'Invalid credentials' });
         }
 
         // Verify password
         const isValidPassword = await bcrypt.compare(password, user.password);
         if (!isValidPassword) {
-           return res.status(401).json({ error: 'Invalid credentials' });
+           return resp.status(401).json({ error: 'Invalid credentials' });
         }
         
         const accessToken = jwt.sign(
@@ -122,7 +122,7 @@ export const loginUser = async(req, resp)=>{
         [user.id]
         );
 
-        res.json({
+        resp.json({
             user: {
                 id: user.id,
                 email: user.email,
@@ -136,7 +136,7 @@ export const loginUser = async(req, resp)=>{
             });
     } catch (error) {
         console.error('Login error:', error);
-        res.status(500).json({ error: 'Login failed' });
+        resp.status(500).json({ error: 'Login failed' });
     }
 }
 

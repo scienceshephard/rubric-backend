@@ -45,7 +45,7 @@ export const updateProfile = async (req, res) => {
 
     if (existingResult.rows.length === 0) {
       // Create new profile
-      const fields = ['user_id', 'name', 'type', 'vat_registered', '  ', 
+      const fields = ['user_id', 'name', 'type', 'vat_registered', 'vat_number',
                      'fiscal_year_start', 'currency', 'address', 'phone'];
       const values = [userId];
       const paramPlaceholders = ['$1'];

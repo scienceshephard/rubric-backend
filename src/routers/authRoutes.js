@@ -23,13 +23,13 @@ authRouter.get('/google', passport.authenticate('google', {
   session: false 
 }));
 
-authRouter.get('/api/auth/google/callback', 
+authRouter.get('/google/callback', 
   passport.authenticate('google', { session: false }),
   googleAuth
 );
 
 // Email registration
-authRouter.post('/api/auth/signup',
+authRouter.post('/signup',
   [
     body('email').isEmail().normalizeEmail(),
     body('password').isLength({ min: 6 }),
@@ -40,7 +40,7 @@ authRouter.post('/api/auth/signup',
 );
 
 // Login
-authRouter.post('/api/auth/login',
+authRouter.post('/login',
   [
     body('email').isEmail().normalizeEmail(),
     body('password').notEmpty()
@@ -53,8 +53,8 @@ authRouter.post('/api/auth/login',
 authRouter.post('/refresh', verifyRefreshToken, refreshToken);
 
 // Logout
-authRouter.post('/api/auth/logout', protect, logout);
-authRouter.post('/api/auth/logout-all', protect, logoutAll);
+authRouter.post('/logout', protect, logout);
+authRouter.post('/logout-all', protect, logoutAll);
 
 // Email verification
 authRouter.post('/verify-email/:token', verifyEmail);

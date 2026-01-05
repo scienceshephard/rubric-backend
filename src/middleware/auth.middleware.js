@@ -1,15 +1,35 @@
 import jwt from 'jsonwebtoken';
+import { query } from '../config/db.js';
 
-export const protect = (req, resp, next) =>{
-    const token = req.headers.authorization?.split(" ")[1];
-    if(!token) return resp.sendStatus(401);
-    try{
-        req.user = jwt.verify(token, process.env.JWT_SECRET);
+export const protect = async (req, res, next) => {
+    try {
+        const token = req.headers.authorization?.split(" ")[1];
+        
+        if (!token) {
+            return res.status(401).json({ error: 'No token provided' });
+        }
+
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        
+        // Fetch user from database
+        const result = await query(
+            'SELECT id, email, full_name, profile_url FROM users WHERE id = $1 AND deleted_at IS NULL',
+            [decoded.userId]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(401).json({ error: 'User not found' });
+        }
+
+        req.user = result.rows[0];
         next();
-    }catch{
-        resp.sendStatus(403);
+    } catch (error) {
+        if (error.name === 'TokenExpiredError') {
+            return res.status(401).json({ error: 'Token expired' });
+        }
+        return res.status(403).json({ error: 'Invalid token' });
     }
-}
+};
 
 // For refresh token handling
 export const verifyRefreshToken = async (req, res, next) => {
