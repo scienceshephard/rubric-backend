@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { query } from '../config/db.js';
 
@@ -34,34 +35,59 @@ export const protect = async (req, res, next) => {
 // For refresh token handling
 export const verifyRefreshToken = async (req, res, next) => {
   try {
-    const refreshToken = req.cookies.refresh_token || req.body.refreshToken;
+    const refreshToken = req.cookies?.refresh_token || req.body?.refreshToken;
     
     if (!refreshToken) {
       return res.status(401).json({ error: 'No refresh token' });
     }
 
+    console.log('🔍 Received refresh token:', refreshToken.substring(0, 20) + '...');
+
+    // 1. Verify the JWT signature
     const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET);
-    
-    // Check if refresh token exists in sessions table
+    console.log('✅ JWT verified, decoded:', decoded);
+
+    // 2. Hash the raw token
+    const hashedToken = hashToken(refreshToken);
+    console.log('🔐 Hashed token:', hashedToken.substring(0, 20) + '...');
+
+    // 3. Search the DB
     const result = await query(
       `SELECT s.*, u.id as user_id, u.email 
        FROM sessions s
        JOIN users u ON s.user_id = u.id
-       WHERE s.refresh_token_hash = $1 
+       WHERE s.refresh_token = $1 
          AND s.expires_at > NOW() 
          AND s.revoked_at IS NULL
          AND u.deleted_at IS NULL`,
-      [refreshToken] // In production, hash before comparing!
+      [hashedToken]
     );
 
+    console.log('📊 DB query result rows:', result.rows.length);
+    
     if (!result.rows[0]) {
-      return res.status(401).json({ error: 'Invalid refresh token' });
+      console.log('❌ No session found in database');
+      return res.status(401).json({ error: 'Invalid or expired session' });
     }
+
+    console.log('✅ Session found:', result.rows[0].id);
 
     req.user = { id: result.rows[0].user_id };
     req.session = result.rows[0];
     next();
   } catch (error) {
+    console.error('❌ Refresh token error:', error.message);
+    console.error('Error details:', error);
     return res.status(401).json({ error: 'Invalid refresh token' });
   }
+};
+
+export const hashToken = (token) => {
+  if(!process.env.TOKEN_HASH_SECRET) {
+    throw new Error('TOKEN_HASH_SECRET is not defined in environment variables');
+  }
+  return crypto
+    .createHash('sha256', process.env.TOKEN_HASH_SECRET) // Using SHA-256 algorithm
+    .update(token)
+    .digest('hex');
 };

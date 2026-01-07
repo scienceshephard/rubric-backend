@@ -8,6 +8,27 @@ const hashToken = (token) => {
     return crypto.createHash('sha256').update(token).digest('hex');
 };
 
+const sendVerificationEmail = async (email, userId) => {
+  const verificationToken = jwt.sign(
+    { userId, type: 'email_verification' },
+    process.env.JWT_EMAIL_SECRET,
+    { expiresIn: '24h' }
+  );
+
+  const verificationUrl =  `http://localhost:5000/api/auth/verify-email/${verificationToken}`;
+
+  await sendEmail({
+    to: email,
+    subject: 'Verify your email',
+    html: `
+      <h3> Email Verification </h3>
+      <p> Please verify your email by clicking the link below: </p>
+      <p> Click <a href="${verificationUrl}">here</a> to verify your email address. </p>
+    `
+  });
+}
+
+
 export const registerUser = async (req, res) => {
     const { email, password, fullName } = req.body;
     try{
@@ -19,7 +40,7 @@ export const registerUser = async (req, res) => {
         const hashedPassword = await bcrypt.hash(password.toString(), salt);
         //Create user
         const result = await query(
-            'INSERT INTO users (email, password_hash, full_name) VALUES ($1, $2, $3) RETURNING id, email, full_name, created_at',
+            'INSERT INTO users (email, password_hash, full_name) VALUES ($1, $2, $3) RETURNING id, email, full_name, created_at, is_email_verified',
             [email, hashedPassword, fullName] ||  null
         );
         const user = result.rows[0];
@@ -47,14 +68,16 @@ export const registerUser = async (req, res) => {
 
          // Send verification email (optional)
         // await sendVerificationEmail(user.email, user.id);
+        await sendVerificationEmail(user.email, user.id);
 
         res.status(201).json({
-        message: 'User registered successfully',
+        message: 'User registered successfully, Please verify your email.',
         user: {
             id: user.id,
             email: user.email,
             fullName: user.full_name,
-            createdAt: user.created_at
+            createdAt: user.created_at,
+            emailVerified: user.is_email_verified
         },
         tokens: {
             accessToken,
@@ -73,7 +96,7 @@ export const loginUser = async(req, res) => { // Changed resp to res
     try {
         const result = await query(
             `SELECT id, email, password_hash, full_name, profile_url 
-            FROM users 
+            FROM users
             WHERE email = $1 AND deleted_at IS NULL`,
             [email]
         );
@@ -84,6 +107,9 @@ export const loginUser = async(req, res) => { // Changed resp to res
             return res.status(401).json({ error: 'Invalid credentials' });
         }
 
+        // if(!user.is_email_verified){
+        //   return res.status(401).json({ error: 'Please verify your email before logging in.' });
+        // }
         // Verify password - FIXED: use password_hash
         const isValidPassword = await bcrypt.compare(password, user.password_hash);
         if (!isValidPassword) {
@@ -165,8 +191,8 @@ export const refreshToken = async (req, res) => {
 
     // Update session with new refresh token
     await query(
-      `UPDATE sessions 
-       SET refresh_token_hash = $1, 
+      `UPDATE sessions
+       SET refresh_token = $1,
            expires_at = $2,
            last_active_at = NOW()
        WHERE id = $3`,
@@ -224,22 +250,26 @@ export const verifyEmail = async (req, res) => {
   const { token } = req.params;
 
   try {
-    // Verify token (in real app, use JWT)
-    const result = await query(
-      'UPDATE users SET email_verified = TRUE WHERE id = $1 RETURNING id, email',
-      [token] // token would be user ID in this simple example
-    );
+    const payload = jwt.verify(token, process.env.JWT_EMAIL_SECRET);
 
-    if (result.rows.length === 0) {
+    if (payload.type !== 'email_verification') {
       return res.status(400).json({ error: 'Invalid verification token' });
     }
+
+    await query(
+      `UPDATE users
+       SET is_email_verified = TRUE
+       WHERE id = $1`,
+      [payload.userId]
+    );
 
     res.json({ message: 'Email verified successfully' });
   } catch (error) {
     console.error('Email verification error:', error);
-    res.status(500).json({ error: 'Email verification failed' });
+    res.status(400).json({ error: 'Invalid or expired verification token' });
   }
 };
+
 
 
 //Forget password
@@ -273,7 +303,7 @@ export const forgotPassword = async (req, res) => {
     );
 
     // Send email
-    const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
+    const resetUrl = `${process.env.BACKEND_URL}/api/auth/reset-password/${resetToken}`;
     await sendEmail({
       to: user.email,
       subject: 'Password Reset Request',

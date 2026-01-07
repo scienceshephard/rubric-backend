@@ -31,5 +31,4 @@ console.log(`🔐 JWT_SECRET: ${process.env.JWT_SECRET ? 'Set' : 'Not Set'}`);
 
 app.listen(PORT, () => {
     console.log(`🚀 Server running on port ${PORT}`);
-    console.log(`🌐 Frontend URL: ${process.env.FRONTEND_URL || 'http://localhost:5173'}`);
 });

@@ -10,6 +10,7 @@ import transactionRouter from "./routers/transactionRoutes.js";
 import chatRouter from "./routers/chatRoutes.js";
 import profileRouter from "./routers/profileRoutes.js";
 import reportRouter from "./routers/reportRoutes.js";
+import cookieParser from "cookie-parser";
 
 const app = express();
 
@@ -26,7 +27,8 @@ const testConnection = async() => {
 
 // Test connection on startup
 testConnection();
-
+app.use(express.json());
+app.use(cookieParser());
 // Security middleware
 app.use(helmet());
 

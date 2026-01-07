@@ -53,7 +53,7 @@ passport.use(
 
         // Store refresh token in sessions table
         await query(
-          `INSERT INTO sessions (user_id, refresh_token_hash, expires_at, device_info)
+          `INSERT INTO sessions (user_id, refresh_token, expires_at, device_info)
            VALUES ($1, $2, $3, $4)`,
           [
             user.id,

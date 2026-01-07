@@ -1,8 +1,27 @@
+import nodemailer from 'nodemailer';
+
+
 export const sendEmail = async ({ to, subject, html }) => {
-  // Mock email service
-  console.log(`[Mock Email] To: ${to}, Subject: ${subject}`);
-  console.log(`HTML: ${html.substring(0, 100)}...`);
-  
-  // In production, use nodemailer or similar
-  return { success: true, message: 'Email sent (mock)' };
+  const transporter = process.env.NODE_ENV === 'production' ? nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: process.env.SMTP_PORT,
+    secure: true,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    }
+  }): nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+      user: process.env.GMAIL_USER,
+      pass: process.env.GMAIL_PASS,
+    }
+  });
+  await transporter.sendMail({
+    from: `"RUBRIC³" <${process.env.EMAIL_FROM}>`,
+    to,
+    subject,
+    html,
+  });
+  return { success: true, message: 'Email sent successfully' };
 };
