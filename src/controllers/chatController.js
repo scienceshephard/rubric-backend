@@ -59,7 +59,7 @@ export const getConversation = async (req, res) => {
             'id', cm.id,
             'role', cm.role,
             'content', cm.content,
-            'metadata', cm.metadata,
+            'metadata', cm.meta,
             'created_at', cm.created_at
           ) ORDER BY cm.created_at ASC
         ) FROM messages cm WHERE cm.conversation_id = cc.id) as messages
@@ -109,7 +109,7 @@ export const createConversation = async (req, res) => {
       const welcomeResponse = await generateWelcomeMessage(initialMessage);
       
       await query(
-        `INSERT INTO messages (conversation_id, role, content, metadata)
+        `INSERT INTO messages (conversation_id, role, content, meta)
          VALUES ($1, 'assistant', $2, $3)`,
         [conversation.id, welcomeResponse.content, 
           JSON.stringify({
@@ -137,7 +137,7 @@ export const createConversation = async (req, res) => {
             'id', cm.id,
             'role', cm.role,
             'content', cm.content,
-            'metadata', cm.metadata,
+            'metadata', cm.meta,
             'created_at', cm.created_at
           ) ORDER BY cm.created_at ASC
         ) FROM messages cm WHERE cm.conversation_id = cc.id) as messages
@@ -282,7 +282,7 @@ export const sendMessage = async (req, res) => {
 
     // Get conversation history (last 10 messages for context)
     const historyResult = await query(
-      `SELECT role, content, metadata
+      `SELECT role, content, meta as metadata
        FROM messages 
        WHERE conversation_id = $1 
        ORDER BY created_at DESC
@@ -319,7 +319,7 @@ export const sendMessage = async (req, res) => {
 
     // Save AI response
     const aiMessageResult = await query(
-      `INSERT INTO messages (conversation_id, role, content, metadata)
+      `INSERT INTO messages (conversation_id, role, content, meta)
        VALUES ($1, 'assistant', $2, $3)
        RETURNING id, role, content, created_at`,
       [conversationId, aiResponse.content, 

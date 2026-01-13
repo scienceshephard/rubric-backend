@@ -15,13 +15,13 @@ const AI_PROVIDERS = {
 // Model configurations
 const MODEL_CONFIGS = {
   // GitHub Models
-  'github/gpt-4': { provider: AI_PROVIDERS.GITHUB, model: 'openai/gpt-4' },
-  'github/gpt-3.5-turbo': { provider: AI_PROVIDERS.GITHUB, model: 'openai/gpt-3.5-turbo' },
-  'github/llama-3.2-3b': { provider: AI_PROVIDERS.GITHUB, model: 'meta-llama/llama-3.2-3b' },
+  'github/gpt-4': { provider: AI_PROVIDERS.GITHUB, model: 'gpt-4o' },
+  'github/gpt-3.5-turbo': { provider: AI_PROVIDERS.GITHUB, model: 'gpt-4o-mini' },
+  'github/llama-3.2-3b': { provider: AI_PROVIDERS.GITHUB, model: 'meta-llama-3.1-405b-instruct' },
   
-  // OpenAI
-  'openai/gpt-4': { provider: AI_PROVIDERS.OPENAI, model: 'gpt-4' },
-  'openai/gpt-3.5-turbo': { provider: AI_PROVIDERS.OPENAI, model: 'gpt-3.5-turbo' },
+  // OpenAI (commented out - no API key)
+  // 'openai/gpt-4': { provider: AI_PROVIDERS.OPENAI, model: 'gpt-4' },
+  // 'openai/gpt-3.5-turbo': { provider: AI_PROVIDERS.OPENAI, model: 'gpt-3.5-turbo' },
   
   // DeepSeek
   'deepseek/deepseek-chat': { provider: AI_PROVIDERS.DEEPSEEK, model: 'deepseek-chat' },
@@ -57,12 +57,12 @@ class AIService {
         );
         break;
         
-      case AI_PROVIDERS.OPENAI:
-        client = new OpenAI({
-          apiKey: process.env.OPENAI_API_KEY,
-          baseURL: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1'
-        });
-        break;
+      // case AI_PROVIDERS.OPENAI:
+      //   client = new OpenAI({
+      //     apiKey: process.env.OPENAI_API_KEY,
+      //     baseURL: process.env.OPENAI_BASE_URL || 'https://api.openai.com/v1'
+      //   });
+      //   break;
         
       case AI_PROVIDERS.DEEPSEEK:
         client = new OpenAI({
@@ -111,7 +111,40 @@ class AIService {
       console.error(`Error with ${provider}/${model}:`, error);
       
       // Fallback to next available model
-      return this.generateWithFallback(messages, options);
+      if (!options.suppressFallback) {
+        return this.generateWithFallback(messages, options);
+      }
+      throw error;
+    }
+  }
+
+  // Generate streaming response
+  async *generateStreamingResponse(modelKey, messages, options = {}) {
+    // For now, we'll simulate streaming by using the regular completion and yielding chunks
+    // This ensures compatibility even if the underlying provider doesn't support true streaming
+    // In a future update, we can implement true true streaming for supported providers
+    
+    try {
+      const response = await this.generateChatCompletion(modelKey, messages, options);
+      const content = response.content;
+      
+      // Split content into small chunks to simulate typing
+      const chunkSize = 10;
+      for (let i = 0; i < content.length; i += chunkSize) {
+        const chunk = content.slice(i, i + chunkSize);
+        yield { content: chunk };
+        // Small delay to simulate network/processing time
+        await new Promise(resolve => setTimeout(resolve, 20)); // ultra fast 20ms delay
+      }
+      
+      yield { 
+        done: true, 
+        model: response.model,
+        usage: response.usage 
+      };
+    } catch (error) {
+      console.error('Streaming error:', error);
+      throw error;
     }
   }
 
@@ -130,8 +163,10 @@ class AIService {
     });
 
     // Check for errors (using @azure-rest/ai-inference error handling)
-    if (response.status !== 200) {
-      throw new Error(`GitHub Models error: ${JSON.stringify(response.body)}`);
+    console.log('GitHub Models status:', response.status); // Log status for debugging
+    if (response.status !== '200' && response.status !== 200) {
+      console.error('GitHub Models raw error:', JSON.stringify(response.body, null, 2));
+      throw new Error(`GitHub Models error status ${response.status}: ${JSON.stringify(response.body)}`);
     }
 
     return {
@@ -224,7 +259,6 @@ class AIService {
   async generateWithFallback(messages, options, attempts = 0) {
     const fallbackChain = [
       'github/gpt-3.5-turbo',
-      'openai/gpt-3.5-turbo',
       'deepseek/deepseek-chat'
     ];
     
@@ -233,7 +267,7 @@ class AIService {
     }
     
     try {
-      return await this.generateChatCompletion(fallbackChain[attempts], messages, options);
+      return await this.generateChatCompletion(fallbackChain[attempts], messages, { ...options, suppressFallback: true });
     } catch (error) {
       return this.generateWithFallback(messages, options, attempts + 1);
     }
@@ -250,12 +284,12 @@ class AIService {
       ));
     }
     
-    // Check OpenAI
-    if (process.env.OPENAI_API_KEY) {
-      models.push(...Object.keys(MODEL_CONFIGS).filter(key => 
-        MODEL_CONFIGS[key].provider === AI_PROVIDERS.OPENAI
-      ));
-    }
+    // Check OpenAI (commented out - no API key)
+    // if (process.env.OPENAI_API_KEY) {
+    //   models.push(...Object.keys(MODEL_CONFIGS).filter(key => 
+    //     MODEL_CONFIGS[key].provider === AI_PROVIDERS.OPENAI
+    //   ));
+    // }
     
     // Check DeepSeek
     if (process.env.DEEPSEEK_API_KEY) {
@@ -274,13 +308,30 @@ class AIService {
     return models;
   }
 
+  // Select model based on query content
+  selectModelForQuery(query) {
+    if (!query) return this.selectModelForContext('general');
+    
+    const lowerQuery = query.toLowerCase();
+    if (lowerQuery.includes('tax') || lowerQuery.includes('deduction') || lowerQuery.includes('audit') || lowerQuery.includes('vat') || lowerQuery.includes('cit')) {
+      return this.selectModelForContext('accounting');
+    }
+    if (lowerQuery.includes('code') || lowerQuery.includes('function') || lowerQuery.includes('error') || lowerQuery.includes('bug')) {
+      return this.selectModelForContext('coding');
+    }
+    if (lowerQuery.includes('create') || lowerQuery.includes('generate') || lowerQuery.includes('write')) {
+      return this.selectModelForContext('creative');
+    }
+    return this.selectModelForContext('general');
+  }
+
   // Select best model based on context
   selectModelForContext(context = 'general') {
     const modelPreferences = {
       'accounting': 'github/gpt-4', // Best for complex reasoning
       'coding': 'deepseek/deepseek-coder', // Best for code
       'general': 'github/gpt-3.5-turbo', // Balanced cost/performance
-      'creative': 'openai/gpt-4', // Best for creative tasks
+      'creative': 'github/gpt-4', // Best for creative tasks (was openai/gpt-4)
       'local': 'ollama/llama2', // Privacy-focused
       'fast': 'github/gpt-3.5-turbo' // Fastest response
     };

@@ -33,25 +33,26 @@ transactionRouter.get('/',
   getTransactions
 );
 
-
 // POST /api/transactions
 transactionRouter.post('/',
   [
-    body('amount').isFloat({ min: 0.01 }),
-    body('type').isIn(['income', 'expense']),
-    body('date').isISO8601().toDate(),
+    body('amount').isFloat({ min: 0.01 }).withMessage('Amount must be greater than 0'),
+    body('type').isIn(['income', 'expense']).withMessage('Type must be income or expense'),
+    body('date').isISO8601().toDate().withMessage('Date must be valid ISO8601 date'),
     body('description').optional().trim(),
     body('categoryId').optional().isString(),
-    body('context').isIn(['personal', 'business', 'combined']).default('combined'),
-    body('vatAmount').optional().isFloat({ min: 0 }),
-    body('receiptUrl').optional().isURL(),
-    body('notes').optional().trim()
+    body('context').isIn(['personal', 'business', 'combined']).withMessage('Context must be personal, business, or combined'),
+    body('vatAmount').optional().isFloat({ min: 0 }).withMessage('VAT amount must be >= 0'),
+    body('receiptUrl').optional().isURL().withMessage('Receipt URL must be valid'),
+    body('notes').optional().trim(),
+    body('taxDeductible').optional().isBoolean().withMessage('Tax deductible must be boolean'),
+    body('invoiceNumber').optional().trim().isLength({ max: 100 }).withMessage('Invoice number must be max 100 characters')
   ],
   validateRequest,
   createTransaction
 );
 
-// GET /api/transactions/summary
+// GET /api/transactions/summary (must come before /:id)
 transactionRouter.get('/summary',
   [
     query('year').optional().isInt({ min: 2000, max: 2100 }),
@@ -61,62 +62,55 @@ transactionRouter.get('/summary',
   getTransactionSummary
 );
 
-// GET /api/transactions/analytics
+// GET /api/transactions/analytics (must come before /:id)
 transactionRouter.get('/analytics',
   [
-    query('year').isInt({ min: 2000, max: 2100 }),
+    query('year').optional().isInt({ min: 2000, max: 2100 }),
     query('type').optional().isIn(['income', 'expense'])
   ],
   validateRequest,
   getTransactionAnalytics
 );
 
-// GET /api/transactions/monthly-breakdown
+// GET /api/transactions/monthly-breakdown (must come before /:id)
 transactionRouter.get('/monthly-breakdown',
-  [query('year').isInt({ min: 2000, max: 2100 })],
+  [query('year').optional().isInt({ min: 2000, max: 2100 })],
   validateRequest,
   getMonthlyBreakdown
 );
 
-
 // GET /api/transactions/:id
 transactionRouter.get('/:id',
-  [param('id').isUUID()],
+  [param('id').isUUID().withMessage('Invalid transaction ID')],
   validateRequest,
   getTransaction
 );
 
-
 // PUT /api/transactions/:id
 transactionRouter.put('/:id',
   [
-    param('id').isUUID(),
-    body('amount').optional().isFloat({ min: 0.01 }),
-    body('type').optional().isIn(['income', 'expense']),
-    body('date').optional().isISO8601().toDate(),
+    param('id').isUUID().withMessage('Invalid transaction ID'),
+    body('amount').optional().isFloat({ min: 0.01 }).withMessage('Amount must be greater than 0'),
+    body('type').optional().isIn(['income', 'expense']).withMessage('Type must be income or expense'),
+    body('date').optional().isISO8601().toDate().withMessage('Date must be valid ISO8601 date'),
     body('description').optional().trim(),
     body('categoryId').optional().isString(),
-    body('context').optional().isIn(['personal', 'business', 'combined'])
+    body('context').optional().isIn(['personal', 'business', 'combined']).withMessage('Context must be personal, business, or combined'),
+    body('vatAmount').optional().isFloat({ min: 0 }).withMessage('VAT amount must be >= 0'),
+    body('receiptUrl').optional().isURL().withMessage('Receipt URL must be valid'),
+    body('notes').optional().trim(),
+    body('taxDeductible').optional().isBoolean().withMessage('Tax deductible must be boolean'),
+    body('invoiceNumber').optional().trim().isLength({ max: 100 }).withMessage('Invoice number must be max 100 characters')
   ],
   validateRequest,
   updateTransaction
 );
 
-
 // DELETE /api/transactions/:id (soft delete)
 transactionRouter.delete('/:id',
-  [param('id').isUUID()],
+  [param('id').isUUID().withMessage('Invalid transaction ID')],
   validateRequest,
   deleteTransaction
 );
 
-
 export default transactionRouter;
-
-
-// POST   /api/transactions
-// PUT    /api/transactions/:id
-// DELETE /api/transactions/:id
-// GET    /api/transactions/summary
-// GET    /api/transactions/analytics
-// GET    /api/transactions/monthly-breakdown

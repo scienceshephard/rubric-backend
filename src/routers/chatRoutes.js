@@ -7,7 +7,8 @@ import {
   deleteConversation,
   sendMessage,
   getMessages,
-  transcribeAudio
+  transcribeAudio,
+  streamMessage
 } from '../controllers/chatController.js';
 import { protect } from '../middleware/auth.middleware.js';
 import { validateRequest } from '../middleware/validation.js';
@@ -52,7 +53,7 @@ chatRouter.post('/conversations/:id/messages',
 chatRouter.post('/stream',
   [body('messages').isArray(), body('conversationId').optional().isUUID()],
   validateRequest,
-  sendMessage
+  streamMessage
 );
 
 // Voice transcription

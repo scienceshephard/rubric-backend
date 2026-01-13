@@ -4,7 +4,7 @@ import cors from "cors";
 import passport from "passport";
 import morgan from "morgan";
 import './config/passport.js';
-import { query } from "./config/db.js";
+import { query, initDB } from "./config/db.js";
 import authRouter from "./routers/authRoutes.js";
 import transactionRouter from "./routers/transactionRoutes.js";
 import chatRouter from "./routers/chatRoutes.js";
@@ -13,34 +13,23 @@ import reportRouter from "./routers/reportRoutes.js";
 import cookieParser from "cookie-parser";
 
 const app = express();
-
-// Test database connection
-const testConnection = async() => {
-    try {
-        await query('SELECT NOW()');
-        console.log('✅ Database connected successfully');
-    } catch (err) {
-        console.error('❌ Database connection failed:', err);
-        process.exit(1);
-    }
-};
-
-// Test connection on startup
-testConnection();
-app.use(express.json());
-app.use(cookieParser());
-// Security middleware
-app.use(helmet());
-
-// CORS configuration
+initDB();
+// Security and CORS middleware - MUST be first
 app.use(cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
-    credentials: true
+    origin: [process.env.FRONTEND_URL, 'http://localhost:3000', 'http://localhost:5173'].filter(Boolean),
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Cookie']
 }));
 
-// Body parsing middleware
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
+
+// Body parsing and cookies
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 // Passport initialization
 app.use(passport.initialize());

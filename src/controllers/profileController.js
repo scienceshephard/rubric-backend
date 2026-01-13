@@ -8,8 +8,8 @@ export const getProfile = async (req, res) => {
       `SELECT 
         bp.*,
         u.email,
-        u.name as user_full_name,
-        u.avatar_url as user_avatar
+        u.full_name as user_full_name,
+        u.profile_url as user_avatar
        FROM business_profiles bp
        JOIN users u ON bp.user_id = u.id
        WHERE user_id = $1 AND u.deleted_at IS NULL`,

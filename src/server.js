@@ -28,6 +28,8 @@ if (!process.env.DATABASE_URL) {
 console.log('✅ Environment variables loaded successfully');
 console.log(`📝 Environment: ${process.env.NODE_ENV || 'development'}`);
 console.log(`🔐 JWT_SECRET: ${process.env.JWT_SECRET ? 'Set' : 'Not Set'}`);
+console.log(`🤖 GITHUB_MODELS: ${process.env.GITHUB_MODELS_TOKEN ? 'Set' : 'Not Set'}`);
+console.log(`🤖 DEEPSEEK: ${process.env.DEEPSEEK_API_KEY ? 'Set' : 'Not Set'}`);
 
 app.listen(PORT, () => {
     console.log(`🚀 Server running on port ${PORT}`);

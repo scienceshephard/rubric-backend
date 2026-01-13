@@ -25,9 +25,11 @@ export const getTransactions = async (req, res) => {
         t.vat_amount,
         t.receipt_url,
         t.notes,
+        t.tax_deductible,
+        t.invoice_number,
         t.created_at,
         t.updated_at,
-        c.name as category_name,
+        COALESCE(c.name, 'Uncategorized') as category_name,
         c.icon as category_icon
       FROM transactions t
       LEFT JOIN categories c ON t.category_id = c.id
@@ -37,7 +39,6 @@ export const getTransactions = async (req, res) => {
     const params = [userId];
     let paramCount = 1;
 
-    // Build WHERE conditions dynamically
     if (year) {
       paramCount++;
       sql += ` AND EXTRACT(YEAR FROM t.date) = $${paramCount}`;
@@ -68,7 +69,6 @@ export const getTransactions = async (req, res) => {
       params.push(category);
     }
 
-    // Add ordering and pagination
     sql += ` ORDER BY t.date DESC, t.created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
     params.push(parseInt(limit), parseInt(offset));
 
@@ -84,7 +84,6 @@ export const getTransactions = async (req, res) => {
     const countParams = [userId];
     let countParamCount = 1;
 
-    // Same filters for count
     if (year) {
       countParamCount++;
       countSql += ` AND EXTRACT(YEAR FROM t.date) = $${countParamCount}`;
@@ -141,7 +140,7 @@ export const getTransaction = async (req, res) => {
     const result = await query(
       `SELECT 
         t.*,
-        c.name as category_name,
+        COALESCE(c.name, 'Uncategorized') as category_name,
         c.icon as category_icon
        FROM transactions t
        LEFT JOIN categories c ON t.category_id = c.id
@@ -171,23 +170,39 @@ export const createTransaction = async (req, res) => {
     context = 'combined',
     vatAmount = 0,
     receiptUrl,
-    notes
+    notes,
+    taxDeductible = false,
+    invoiceNumber
   } = req.body;
 
   try {
     const result = await query(
       `INSERT INTO transactions (
         user_id, amount, type, date, description, 
-        category_id, context, vat_amount, receipt_url, notes
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        category_id, context, vat_amount, receipt_url, notes,
+        tax_deductible, invoice_number
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
       RETURNING *`,
       [
         userId, amount, type, date, description,
-        categoryId, context, vatAmount, receiptUrl, notes
+        categoryId, context, vatAmount, receiptUrl, notes,
+        taxDeductible, invoiceNumber
       ]
     );
 
-    res.status(201).json(result.rows[0]);
+    // Fetch with category info
+    const transactionWithCategory = await query(
+      `SELECT 
+        t.*,
+        COALESCE(c.name, 'Uncategorized') as category_name,
+        c.icon as category_icon
+       FROM transactions t
+       LEFT JOIN categories c ON t.category_id = c.id
+       WHERE t.id = $1`,
+      [result.rows[0].id]
+    );
+
+    res.status(201).json(transactionWithCategory.rows[0]);
   } catch (error) {
     console.error('Create transaction error:', error);
     res.status(500).json({ error: 'Failed to create transaction' });
@@ -200,7 +215,6 @@ export const updateTransaction = async (req, res) => {
   const updates = req.body;
 
   try {
-    // Check if transaction exists and belongs to user
     const checkResult = await query(
       'SELECT id FROM transactions WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL',
       [id, userId]
@@ -210,14 +224,28 @@ export const updateTransaction = async (req, res) => {
       return res.status(404).json({ error: 'Transaction not found' });
     }
 
-    // Build dynamic update query
+    // Map camelCase to snake_case
+    const fieldMap = {
+      'amount': 'amount',
+      'type': 'type',
+      'date': 'date',
+      'description': 'description',
+      'categoryId': 'category_id',
+      'context': 'context',
+      'vatAmount': 'vat_amount',
+      'receiptUrl': 'receipt_url',
+      'notes': 'notes',
+      'taxDeductible': 'tax_deductible',
+      'invoiceNumber': 'invoice_number'
+    };
+
     const updateFields = [];
     const values = [];
     let paramCount = 1;
 
-    Object.keys(updates).forEach((key, index) => {
-      if (['amount', 'type', 'date', 'description', 'categoryId', 'context'].includes(key)) {
-        updateFields.push(`${key === 'categoryId' ? 'category_id' : key} = $${paramCount}`);
+    Object.keys(updates).forEach((key) => {
+      if (fieldMap[key]) {
+        updateFields.push(`${fieldMap[key]} = $${paramCount}`);
         values.push(updates[key]);
         paramCount++;
       }
@@ -227,23 +255,31 @@ export const updateTransaction = async (req, res) => {
       return res.status(400).json({ error: 'No valid fields to update' });
     }
 
-    // Add updated_at
     updateFields.push(`updated_at = NOW()`);
-
-    // Add WHERE clause parameters
     values.push(id, userId);
-    paramCount += 2;
 
     const sql = `
       UPDATE transactions 
       SET ${updateFields.join(', ')} 
-      WHERE id = $${paramCount - 1} AND user_id = $${paramCount}
+      WHERE id = $${paramCount} AND user_id = $${paramCount + 1}
       RETURNING *
     `;
 
     const result = await query(sql, values);
 
-    res.json(result.rows[0]);
+    // Fetch with category info
+    const transactionWithCategory = await query(
+      `SELECT 
+        t.*,
+        COALESCE(c.name, 'Uncategorized') as category_name,
+        c.icon as category_icon
+       FROM transactions t
+       LEFT JOIN categories c ON t.category_id = c.id
+       WHERE t.id = $1`,
+      [result.rows[0].id]
+    );
+
+    res.json(transactionWithCategory.rows[0]);
   } catch (error) {
     console.error('Update transaction error:', error);
     res.status(500).json({ error: 'Failed to update transaction' });
@@ -255,7 +291,6 @@ export const deleteTransaction = async (req, res) => {
   const userId = req.user.id;
 
   try {
-    // Soft delete
     const result = await query(
       `UPDATE transactions 
        SET deleted_at = NOW(), updated_at = NOW()
@@ -310,7 +345,6 @@ export const getTransactionSummary = async (req, res) => {
 
     const result = await query(sql, params);
 
-    // Calculate totals
     let totalIncome = 0;
     let totalExpense = 0;
     let totalVAT = 0;
@@ -347,11 +381,10 @@ export const getTransactionAnalytics = async (req, res) => {
   const userId = req.user.id;
 
   try {
-    // Category breakdown
     const categorySql = `
-      SELECT 
+      SELECT
         c.id,
-        c.name,
+        COALESCE(c.name, 'Uncategorized') as name,
         c.icon,
         COUNT(t.id) as transaction_count,
         SUM(t.amount) as total_amount,
@@ -371,7 +404,6 @@ export const getTransactionAnalytics = async (req, res) => {
 
     const categoryResult = await query(categorySql, categoryParams);
 
-    // Monthly trend
     const monthlySql = `
       SELECT 
         EXTRACT(YEAR FROM date) as year,
@@ -431,7 +463,6 @@ export const getMonthlyBreakdown = async (req, res) => {
 
     const result = await query(sql, params);
 
-    // Calculate year totals
     const yearlyTotals = {
       totalIncome: result.rows.reduce((sum, row) => sum + parseFloat(row.total_income), 0),
       totalExpense: result.rows.reduce((sum, row) => sum + parseFloat(row.total_expense), 0),
