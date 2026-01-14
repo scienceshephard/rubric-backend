@@ -10,6 +10,7 @@ import transactionRouter from "./routers/transactionRoutes.js";
 import chatRouter from "./routers/chatRoutes.js";
 import profileRouter from "./routers/profileRoutes.js";
 import reportRouter from "./routers/reportRoutes.js";
+import taxRouter from "./routers/taxRoutes.js";
 import cookieParser from "cookie-parser";
 
 const app = express();
@@ -52,6 +53,7 @@ app.use('/api/transactions', transactionRouter);
 app.use('/api/profile', profileRouter);
 app.use('/api/chat', chatRouter);
 app.use('/api/reports', reportRouter);
+app.use('/api/tax', taxRouter);
 
 // 404 handler
 app.use((req, res) => {

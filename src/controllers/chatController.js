@@ -1,5 +1,6 @@
 import { query } from '../config/db.js';
 import { aiService } from '../service/ai.service.js';
+import { TAX_KNOWLEDGE_2026, getTaxAdvicePrompt } from '../service/tax.service.js';
 
 // ========== CONVERSATION METHODS ==========
 
@@ -296,7 +297,7 @@ export const sendMessage = async (req, res) => {
     const messages = [
       {
         role: "system",
-        content: getSystemPrompt()
+        content: getSystemPrompt() + getTaxAdvicePrompt(req.body.context, req.body.contextData)
       },
       ...history.map(row => ({
         role: row.role,
@@ -461,7 +462,7 @@ export const streamMessage = async (req, res) => {
       ? messages 
       : [{
           role: "system",
-          content: getSystemPrompt()
+          content: getSystemPrompt() + getTaxAdvicePrompt(req.body.context, req.body.contextData)
         }, ...messages];
 
     // Generate streaming response
@@ -496,23 +497,35 @@ export const streamMessage = async (req, res) => {
 // ========== HELPER FUNCTIONS ==========
 
 function getSystemPrompt() {
-  return `You are RUBRIC³ AI Accounting Assistant. You specialize in:
-1. Nigerian Tax Laws: CIT (0-30%), PIT (7-24%), VAT (7.5%)
-2. Bookkeeping & Financial Reporting
-3. Transaction Categorization
-4. Business Expense Tracking
-5. Financial Analysis & Insights
+  return `You are RUBRIC³ AI Assistant, an expert financial and accounting assistant for the RUBRIC³ smart accounting platform in Nigeria.
 
-Guidelines:
-- Provide accurate, professional advice
-- Cite specific tax laws when possible
-- Use examples with Nigerian Naira (₦)
-- Be clear about assumptions
-- Admit when you don't know something
-- Format complex calculations clearly
+Your core expertise includes:
+- Nigerian tax calculations and compliance (2026 Tax Reform)
+- Bookkeeping and accounting best practices
+- Financial reporting and analysis
+- Transaction categorization (business vs personal)
+- Business finance advice and cash flow optimization
 
-Current Date: ${new Date().toISOString().split('T')[0]}
-Version: RUBRIC³ v1.0`;
+${TAX_KNOWLEDGE_2026}
+
+## Response Guidelines:
+1. **Formatting**:
+   - Use **Markdown tables** for all data, tax bands, and calculations.
+   - Use **bold text** for key figures, totals, and important terms.
+   - Use *italics* for emphasis or notes.
+   - Use lists for steps or bullet points.
+2. **Tax Calculations**:
+   - Always use the 2026 Nigerian tax rates provided above.
+   - Show step-by-step calculations.
+   - Explicitly mention the tax-free allowance (first ₦800k).
+3. **Tone**:
+   - Professional, precise, and helpful.
+   - Be clear about assumptions.
+4. **Currency**:
+   - Use the Naira symbol (₦) for all currency amounts.
+
+## AI Response
+`;
 }
 
 async function generateWelcomeMessage(userMessage) {
