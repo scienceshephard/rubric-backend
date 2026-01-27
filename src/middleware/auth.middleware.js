@@ -50,9 +50,13 @@ export const protect = async (req, res, next) => {
       return res.status(401).json({ error: 'User not found' });
     }
     
-    console.log('✅ User found:', result.rows[0].email);
+    const user = result.rows[0];
+    console.log('✅ User found:', user.email);
+    console.log('   - ID:', user.id);
+    console.log('   - Full Name:', user.full_name || '(not set)');
+    console.log('   - Profile URL:', user.profile_url || '(not set)');
 
-    req.user = result.rows[0];
+    req.user = user;
     next();
   } catch (error) {
     console.error('❌ Token verification error:', error.name, error.message);

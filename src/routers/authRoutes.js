@@ -24,7 +24,10 @@ authRouter.get('/google', passport.authenticate('google', {
 }));
 
 authRouter.get('/google/callback', 
-  passport.authenticate('google', { session: false }),
+  passport.authenticate('google', { 
+    failureRedirect: process.env.FRONTEND_URL,
+    session: false
+  }),
   googleAuth
 );
 
@@ -77,6 +80,8 @@ authRouter.post('/reset-password/:token',
 
 // Get current user
 authRouter.get('/me', protect, (req, res) => {
+  console.log(req.user);
+  
   res.json({ user: req.user });
 });
 

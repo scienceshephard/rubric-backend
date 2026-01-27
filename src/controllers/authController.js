@@ -40,10 +40,10 @@ export const registerUser = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password.toString(), salt);
     
-    // Create user
+    // Create user - only use columns that exist in schema
     const result = await query(
-      'INSERT INTO users (email, password_hash, full_name) VALUES ($1, $2, $3) RETURNING id, email, full_name, created_at, is_email_verified',
-      [email, hashedPassword, fullName || null]
+      'INSERT INTO users (email, password_hash, full_name, role) VALUES ($1, $2, $3, $4) RETURNING id, email, full_name, role, created_at',
+      [email, hashedPassword, fullName || null, 'user']
     );
     
     const user = result.rows[0];
@@ -54,13 +54,13 @@ export const registerUser = async (req, res) => {
     const accessToken = jwt.sign(
       { userId: user.id },
       process.env.JWT_SECRET,
-      { expiresIn: '15m' }  // Hardcoded to ensure it works
+      { expiresIn: '30d' }  // Extended to 30 days for persistent login
     );
 
     const refreshToken = jwt.sign(
       { userId: user.id },
       process.env.JWT_REFRESH_SECRET,
-      { expiresIn: '7d' }  // Hardcoded to ensure it works
+      { expiresIn: '90d' }  // Extended to 90 days
     );
     
     // Verify token was created correctly
@@ -80,7 +80,7 @@ export const registerUser = async (req, res) => {
       [
         user.id,
         hashedRefreshToken,
-        new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
+        new Date(Date.now() + 90 * 24 * 60 * 60 * 1000), // 90 days
         req.headers['user-agent'] || 'Unknown'
       ]
     );
@@ -97,13 +97,13 @@ export const registerUser = async (req, res) => {
     }
 
     res.status(201).json({
-      message: 'User registered successfully. Please verify your email.',
+      message: 'User registered successfully',
       user: {
         id: user.id,
         email: user.email,
-        fullName: user.full_name,
-        createdAt: user.created_at,
-        emailVerified: user.is_email_verified
+        full_name: user.full_name,
+        role: user.role,
+        createdAt: user.created_at
       },
       tokens: {
         accessToken,
@@ -121,7 +121,7 @@ export const loginUser = async (req, res) => {
 
   try {
     const result = await query(
-      `SELECT id, email, password_hash, full_name, profile_url 
+      `SELECT id, email, password_hash, role, full_name 
        FROM users
        WHERE email = $1 AND deleted_at IS NULL`,
       [email]
@@ -140,18 +140,20 @@ export const loginUser = async (req, res) => {
     }
     
     console.log('📝 Creating tokens for user:', user.id);
+    console.log('   - Email:', user.email);
+    console.log('   - Full Name:', user.full_name || '(not set)');
     
     // Create tokens with explicit expiry
     const accessToken = jwt.sign(
       { userId: user.id },
       process.env.JWT_SECRET,
-      { expiresIn: '15m' }  // Hardcoded
+      { expiresIn: '30d' }  // Extended to 30 days for persistent login
     );
     
     const refreshToken = jwt.sign(
       { userId: user.id },
       process.env.JWT_REFRESH_SECRET,
-      { expiresIn: '7d' }  // Hardcoded
+      { expiresIn: '90d' }  // Extended to 90 days
     );
     
     // Verify token was created correctly
@@ -172,7 +174,7 @@ export const loginUser = async (req, res) => {
       [
         user.id,
         hashedRefreshToken,
-        new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        new Date(Date.now() + 90 * 24 * 60 * 60 * 1000), // 90 days
         req.headers['user-agent'] || 'Unknown',
         req.ip
       ]
@@ -190,8 +192,8 @@ export const loginUser = async (req, res) => {
       user: {
         id: user.id,
         email: user.email,
-        fullName: user.full_name,
-        profileUrl: user.profile_url
+        full_name: user.full_name,
+        role: user.role
       },
       tokens: {
         accessToken,
@@ -206,7 +208,34 @@ export const loginUser = async (req, res) => {
 
 // Google auth
 export const googleAuth = (req, res) => {
-  res.json(req.user);
+  try {
+    // req.user is set by Passport strategy and contains:
+    // { user: { id, email, full_name }, tokens: { accessToken, refreshToken } }
+    
+    if (!req.user || !req.user.tokens) {
+      console.error('❌ No user or tokens from Passport');
+      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+      return res.redirect(`${frontendUrl}/dashboard`);
+    }
+
+    const { tokens, user } = req.user;
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    
+    console.log('✅ Google OAuth successful for user:', user.email);
+    console.log('🔑 Redirecting to frontend with tokens');
+    
+    // Redirect to frontend OAuth callback with tokens in URL
+    // The frontend will extract these tokens and store them
+    const callbackUrl = new URL('/auth/callback', frontendUrl);
+    callbackUrl.searchParams.set('accessToken', tokens.accessToken);
+    callbackUrl.searchParams.set('refreshToken', tokens.refreshToken);
+    
+    res.redirect(callbackUrl.toString());
+  } catch (error) {
+    console.error('❌ Google auth error:', error);
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    res.redirect(`${frontendUrl}/auth?error=auth_failed`);
+  }
 };
 
 export const refreshToken = async (req, res) => {
@@ -219,13 +248,13 @@ export const refreshToken = async (req, res) => {
     const newAccessToken = jwt.sign(
       { userId: req.user.id },
       process.env.JWT_SECRET,
-      { expiresIn: '15m' }
+      { expiresIn: '30d' }  // Extended to 30 days for persistent login
     );
 
     const newRefreshToken = jwt.sign(
       { userId: req.user.id },
       process.env.JWT_REFRESH_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '90d' }  // Extended to 90 days
     );
     
     const hashedNewRefreshToken = hashToken(newRefreshToken);
@@ -239,7 +268,7 @@ export const refreshToken = async (req, res) => {
        WHERE id = $3`,
       [
         hashedNewRefreshToken,
-        new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        new Date(Date.now() + 90 * 24 * 60 * 60 * 1000), // 90 days
         session.id
       ]
     );
