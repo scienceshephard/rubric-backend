@@ -46,6 +46,21 @@ CREATE TABLE IF NOT EXISTS public.categories (
         CHECK (description IN ('personal', 'business') OR description IS NULL)
 );
 
+CREATE TABLE IF NOT EXISTS public.conversations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL,
+    title TEXT NOT NULL DEFAULT 'New Conversation',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT conversations_user_fk
+        FOREIGN KEY (user_id)
+        REFERENCES public.users(id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_conversations_user_id ON public.conversations(user_id);
+CREATE INDEX IF NOT EXISTS idx_conversations_updated_at ON public.conversations(updated_at DESC);
+
 CREATE TABLE IF NOT EXISTS public.messages (
     id UUID PRIMARY KEY,
     conversation_id UUID NOT NULL,

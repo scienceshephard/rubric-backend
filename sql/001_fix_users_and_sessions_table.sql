@@ -22,6 +22,12 @@ BEGIN
   END IF;
 END $$;
 
+-- Step 2.5: Set a placeholder password hash for OAuth users (who don't have passwords)
+-- This is a bcrypt hash of a random string that cannot be used for login
+UPDATE users 
+SET password_hash = '$2b$10$OAUTH_USER_NO_PASSWORD_PLACEHOLDER_HASH_INVALID'
+WHERE password_hash IS NULL;
+
 -- Step 3: Ensure password_hash is NOT NULL
 ALTER TABLE users ALTER COLUMN password_hash SET NOT NULL;
 

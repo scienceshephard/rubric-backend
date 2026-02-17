@@ -6,7 +6,7 @@ const { Pool } = pkg;
 const isProduction = process.env.NODE_ENV === 'production';
 const pool = new Pool ({
     connectionString: process.env.DATABASE_URL,
-    ssl: false,
+    ssl: isProduction ? { rejectUnauthorized: false } : false,
 })
 export const initDB = async () => {
     try{
