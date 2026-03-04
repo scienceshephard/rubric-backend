@@ -4,12 +4,12 @@ import path from 'path'
 const { Pool } = pkg;
 
 const isProduction = process.env.NODE_ENV === 'production';
-const pool = new Pool ({
+const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: isProduction ? { rejectUnauthorized: false } : false,
+    ssl: { rejectUnauthorized: false }, // Remote Supabase requires SSL
 })
 export const initDB = async () => {
-    try{
+    try {
         const sql = fs.readFileSync(
             path.join(process.cwd(), 'sql/schema.sql'),
             'utf8'
@@ -21,8 +21,8 @@ export const initDB = async () => {
     }
 }
 
-pool.on('connect', ()=>{
-    console.log(isProduction? 'Connected to prooduction database' : 'Connected to local database');
+pool.on('connect', () => {
+    console.log(isProduction ? 'Connected to prooduction database' : 'Connected to local database');
 })
 
 export const query = (text, params) => pool.query(text, params);

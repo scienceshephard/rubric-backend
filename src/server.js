@@ -1,9 +1,4 @@
-// server.js
-import dotenv from 'dotenv';
-
-// Load environment variables FIRST
-dotenv.config();
-
+import 'dotenv/config';
 // Then import your app
 import app from './app.js';
 

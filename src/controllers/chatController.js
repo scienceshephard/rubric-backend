@@ -108,15 +108,15 @@ export const createConversation = async (req, res) => {
 
       // Generate AI welcome response
       const welcomeResponse = await generateWelcomeMessage(initialMessage);
-      
+
       await query(
         `INSERT INTO messages (conversation_id, role, content, meta)
          VALUES ($1, 'assistant', $2, $3)`,
-        [conversation.id, welcomeResponse.content, 
-          JSON.stringify({
-            model: welcomeResponse.model,
-            provider: welcomeResponse.provider
-          })
+        [conversation.id, welcomeResponse.content,
+        JSON.stringify({
+          model: welcomeResponse.model,
+          provider: welcomeResponse.provider
+        })
         ]
       );
 
@@ -293,7 +293,7 @@ export const sendMessage = async (req, res) => {
 
     // Prepare messages array (oldest to newest)
     const history = historyResult.rows.reverse();
-    
+
     const messages = [
       {
         role: "system",
@@ -323,7 +323,7 @@ export const sendMessage = async (req, res) => {
       `INSERT INTO messages (conversation_id, role, content, meta)
        VALUES ($1, 'assistant', $2, $3)
        RETURNING id, role, content, created_at`,
-      [conversationId, aiResponse.content, 
+      [conversationId, aiResponse.content,
         JSON.stringify({
           model: aiResponse.model,
           provider: aiResponse.provider,
@@ -363,22 +363,22 @@ export const sendMessage = async (req, res) => {
     });
   } catch (error) {
     console.error('Send message error:', error);
-    
+
     if (error.message.includes('rate limit') || error.message.includes('quota')) {
-      return res.status(429).json({ 
+      return res.status(429).json({
         error: 'AI service rate limit exceeded. Please try again in a moment or use a different model.',
         code: 'RATE_LIMIT'
       });
     }
-    
+
     if (error.message.includes('authentication') || error.message.includes('token')) {
-      return res.status(401).json({ 
+      return res.status(401).json({
         error: 'AI service authentication failed. Please check your API keys.',
         code: 'AUTH_ERROR'
       });
     }
-    
-    res.status(500).json({ 
+
+    res.status(500).json({
       error: 'Failed to process your message. Please try again.',
       code: 'SERVER_ERROR'
     });
@@ -390,7 +390,7 @@ export const sendMessage = async (req, res) => {
 export const getAvailableModels = async (req, res) => {
   try {
     const models = aiService.getAvailableModels();
-    
+
     res.json({
       models,
       defaultModel: aiService.selectModelForQuery('accounting question'),
@@ -418,8 +418,8 @@ export const transcribeAudio = async (req, res) => {
     // For now, return mock transcription
     // In production, integrate with Whisper API or similar
     const mockTranscription = "This is a mock transcription. In production, integrate with OpenAI Whisper or similar service.";
-    
-    res.json({ 
+
+    res.json({
       text: mockTranscription,
       language,
       duration: 0 // Would be calculated from audio
@@ -456,14 +456,14 @@ export const streamMessage = async (req, res) => {
 
   try {
     const modelName = model || aiService.selectModelForQuery(messages[messages.length - 1]?.content || '');
-    
+
     // Add system prompt if not present
-    const fullMessages = messages[0]?.role === 'system' 
-      ? messages 
+    const fullMessages = messages[0]?.role === 'system'
+      ? messages
       : [{
-          role: "system",
-          content: getSystemPrompt() + getTaxAdvicePrompt(req.body.context, req.body.contextData)
-        }, ...messages];
+        role: "system",
+        content: getSystemPrompt() + getTaxAdvicePrompt(req.body.context, req.body.contextData)
+      }, ...messages];
 
     // Generate streaming response
     const stream = await aiService.generateStreamingResponse(modelName, fullMessages, {
@@ -476,12 +476,12 @@ export const streamMessage = async (req, res) => {
       if (chunk.content) {
         res.write(`data: ${JSON.stringify({ content: chunk.content })}\n\n`);
       }
-      
+
       if (chunk.done) {
-        res.write(`data: ${JSON.stringify({ 
-          done: true, 
+        res.write(`data: ${JSON.stringify({
+          done: true,
           model: chunk.model,
-          usage: chunk.usage 
+          usage: chunk.usage
         })}\n\n`);
         break;
       }

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { query, body, param } from 'express-validator';
-import { 
+import {
   getTaxSummary,
   getIncomeStatement,
   getCashFlowReport,
@@ -69,7 +69,7 @@ reportRouter.post('/generate',
   [
     body('type').isIn(['tax', 'income', 'cashflow', 'full', 'category']).withMessage('Invalid report type'),
     body('year').isInt({ min: 2000, max: 2100 }).withMessage('Year must be between 2000 and 2100'),
-    body('format').optional().isIn(['pdf', 'excel', 'csv']).withMessage('Format must be pdf, excel, or csv')
+    body('format').optional().isIn(['pdf', 'excel', 'csv', 'word']).withMessage('Format must be pdf, excel, csv, or word')
   ],
   validateRequest,
   generatePDF

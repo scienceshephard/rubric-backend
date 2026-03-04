@@ -17,9 +17,9 @@ export const getProfile = async (req, res) => {
     );
 
     if (result.rows.length === 0) {
-      return res.json({ 
-        profile: null, 
-        message: 'No business profile found' 
+      return res.json({
+        profile: null,
+        message: 'No business profile found'
       });
     }
 
@@ -46,7 +46,7 @@ export const updateProfile = async (req, res) => {
     if (existingResult.rows.length === 0) {
       // Create new profile
       const fields = ['user_id', 'name', 'type', 'vat_registered', 'vat_number',
-                     'fiscal_year_start', 'currency', 'address', 'phone'];
+        'fiscal_year_start', 'currency', 'address', 'phone'];
       const values = [userId];
       const paramPlaceholders = ['$1'];
       let paramCount = 1;
@@ -78,8 +78,8 @@ export const updateProfile = async (req, res) => {
 
       Object.keys(updates).forEach(key => {
         const dbField = key.replace(/([A-Z])/g, '_$1').toLowerCase();
-        if (['name', 'type', 'vat_registered', 'vat_number', 
-             'fiscal_year_start', 'currency', 'address', 'phone'].includes(dbField)) {
+        if (['name', 'type', 'vat_registered', 'vat_number',
+          'fiscal_year_start', 'currency', 'address', 'phone'].includes(dbField)) {
           updateFields.push(`${dbField} = $${paramCount}`);
           values.push(updates[key]);
           paramCount++;

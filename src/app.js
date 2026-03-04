@@ -12,9 +12,14 @@ import profileRouter from "./routers/profileRoutes.js";
 import reportRouter from "./routers/reportRoutes.js";
 import taxRouter from "./routers/taxRoutes.js";
 import cookieParser from "cookie-parser";
+import { apiKeyAuth } from "./middleware/apiKey.js";
 
 const app = express();
 initDB();
+
+// Global API Key Protection
+app.use('/api', apiKeyAuth);
+
 // Security and CORS middleware - MUST be first
 app.use(cors({
     origin: [process.env.FRONTEND_URL, 'http://localhost:3000', 'http://localhost:5173'].filter(Boolean),
@@ -40,8 +45,8 @@ app.use(morgan('dev'));
 
 // Health check endpoint
 app.get('/health', (req, res) => {
-    res.json({ 
-        status: 'ok', 
+    res.json({
+        status: 'ok',
         timestamp: new Date().toISOString(),
         service: 'RUBRIC³ API'
     });
@@ -57,9 +62,9 @@ app.use('/api/tax', taxRouter);
 
 // 404 handler
 app.use((req, res) => {
-    res.status(404).json({ 
+    res.status(404).json({
         error: 'Route not found',
-        path: req.originalUrl 
+        path: req.originalUrl
     });
 });
 

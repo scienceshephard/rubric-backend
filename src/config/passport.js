@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import passport from 'passport';
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { query } from './db.js';
@@ -23,13 +24,13 @@ passport.use(
       try {
         const email = profile.emails[0].value;
         const displayName = profile.displayName || '';
-        
+
         // Check if user exists
         const result = await query(
           'SELECT * FROM users WHERE email = $1',
           [email]
         );
-        
+
         let user = result.rows[0];
 
         if (!user) {

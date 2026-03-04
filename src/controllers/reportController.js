@@ -1,4 +1,5 @@
 import { query } from '../config/db.js';
+import documentService from '../service/document.service.js';
 
 // Helper function to calculate tax
 const calculateTax = (businessType, netProfit, totalRevenue) => {
@@ -294,11 +295,11 @@ export const getFinancialHealth = async (req, res) => {
 
     const profitMargin = currentIncome > 0 ? (currentNet / currentIncome) * 100 : 0;
     const expenseRatio = currentIncome > 0 ? (currentExpenses / currentIncome) * 100 : 0;
-    const incomeGrowth = previousIncome > 0 
-      ? ((currentIncome - previousIncome) / previousIncome) * 100 
+    const incomeGrowth = previousIncome > 0
+      ? ((currentIncome - previousIncome) / previousIncome) * 100
       : 0;
-    const expenseGrowth = previousExpenses > 0 
-      ? ((currentExpenses - previousExpenses) / previousExpenses) * 100 
+    const expenseGrowth = previousExpenses > 0
+      ? ((currentExpenses - previousExpenses) / previousExpenses) * 100
       : 0;
 
     let healthScore = 50;
@@ -431,7 +432,7 @@ export const generatePDF = async (req, res) => {
 
     // Fetch report data based on type
     let reportData;
-    switch(type) {
+    switch (type) {
       case 'tax':
         reportData = await getTaxSummaryData(userId, year);
         break;
@@ -458,13 +459,18 @@ export const generatePDF = async (req, res) => {
 
     // Generate file URL (in production, you'd actually generate the file here)
     const filename = `${type}-report-${year}-${Date.now()}.${format}`;
-    const fileUrl = `/api/reports/download/${filename}`;
 
-    // TODO: Implement actual file generation with libraries like:
-    // - pdfkit for PDF generation
-    // - exceljs or xlsx for Excel
-    // - csv-writer for CSV
-    
+    let fileUrl;
+    if (format === 'pdf') {
+      fileUrl = await documentService.generatePDF(reportData, type, year, filename);
+    } else if (format === 'excel') {
+      fileUrl = await documentService.generateExcel(reportData, type, year, filename);
+    } else if (format === 'word' || format === 'docx') {
+      fileUrl = await documentService.generateWord(reportData, type, year, filename);
+    } else {
+      fileUrl = `/reports/${filename}`;
+    }
+
     // Update report record with file URL
     await query(
       `UPDATE reports 
@@ -481,12 +487,12 @@ export const generatePDF = async (req, res) => {
       status: 'completed',
       downloadUrl: fileUrl,
       generatedAt: new Date().toISOString(),
-      message: 'Report generated successfully. Note: Actual file generation is pending implementation.'
+      message: 'Report and AI analysis generated successfully.'
     });
 
   } catch (error) {
     console.error('Generate PDF error:', error);
-    
+
     // Update report status to failed if report was created
     if (reportId) {
       await query(
@@ -496,7 +502,7 @@ export const generatePDF = async (req, res) => {
         [error.message, reportId]
       );
     }
-    
+
     res.status(500).json({ error: error.message || 'Failed to generate report' });
   }
 };
@@ -536,7 +542,7 @@ export const getReportHistory = async (req, res) => {
       FROM reports
       WHERE user_id = $1
     `;
-    
+
     const params = [userId];
     let paramCount = 1;
 
